@@ -1,0 +1,121 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-17 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "status",
+  "storage",
+  "triggered_by",
+  "cb0",
+  "started_on",
+  "finished_on",
+  "files_moved",
+  "total_size",
+  "files_section",
+  "remote_folder",
+  "backup_files",
+  "error"
+ ],
+ "fields": [
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Running\nSuccess\nFailed\nExpired",
+   "read_only": 1
+  },
+  {
+   "fieldname": "storage",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Storage",
+   "options": "Integration Storage",
+   "read_only": 1
+  },
+  {
+   "fieldname": "triggered_by",
+   "fieldtype": "Data",
+   "label": "Triggered By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb0",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "started_on",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Started On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "finished_on",
+   "fieldtype": "Datetime",
+   "label": "Finished On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "files_moved",
+   "fieldtype": "Int",
+   "label": "Attachments Moved Before Backup",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_size",
+   "fieldtype": "Int",
+   "label": "Backup Size (bytes)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "files_section",
+   "fieldtype": "Section Break",
+   "label": "Files"
+  },
+  {
+   "fieldname": "remote_folder",
+   "fieldtype": "Data",
+   "label": "Folder in Storage",
+   "length": 500,
+   "read_only": 1
+  },
+  {
+   "fieldname": "backup_files",
+   "fieldtype": "Code",
+   "label": "Uploaded Files",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "error",
+   "fieldtype": "Code",
+   "label": "Error",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Integration Document",
+ "name": "Integration Backup Log",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

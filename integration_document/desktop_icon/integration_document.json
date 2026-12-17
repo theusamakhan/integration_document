@@ -1,0 +1,20 @@
+{
+ "app": "integration_document",
+ "creation": "2026-12-17 12:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon": "integration",
+ "icon_type": "Link",
+ "idx": 1,
+ "label": "Integration Document",
+ "link_to": "Integration Document",
+ "link_type": "Workspace Sidebar",
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "name": "Integration Document",
+ "owner": "Administrator",
+ "restrict_removal": 0,
+ "roles": [],
+ "standard": 1
+}

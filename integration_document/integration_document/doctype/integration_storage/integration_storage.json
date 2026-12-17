@@ -1,0 +1,321 @@
+{
+ "actions": [],
+ "autoname": "field:storage_name",
+ "creation": "2026-12-17 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "storage_name",
+  "storage_type",
+  "cb0",
+  "enabled",
+  "root_folder",
+  "s3_section",
+  "bucket_name",
+  "region",
+  "endpoint_url",
+  "cb_s3",
+  "access_key_id",
+  "secret_access_key",
+  "addressing_style",
+  "use_signed_redirect",
+  "signed_url_expiry",
+  "gdrive_section",
+  "gdrive_auth",
+  "gdrive_folder_id",
+  "service_account_json",
+  "service_account_email",
+  "client_id",
+  "client_secret",
+  "refresh_token",
+  "gdrive_help",
+  "authorize_google_drive",
+  "folder_section",
+  "folder_path",
+  "sftp_section",
+  "sftp_host",
+  "sftp_port",
+  "sftp_path",
+  "cb_sftp",
+  "sftp_username",
+  "sftp_password",
+  "sftp_private_key",
+  "status_section",
+  "last_test_status",
+  "cb_status",
+  "last_tested_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "storage_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Storage Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "Amazon S3 / S3 Compatible",
+   "fieldname": "storage_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Storage Type",
+   "options": "Amazon S3 / S3 Compatible\nGoogle Drive\nServer Folder\nSFTP Server",
+   "reqd": 1
+  },
+  {
+   "fieldname": "cb0",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "default": "erpnext",
+   "description": "Everything is stored below this folder: &lt;root folder&gt;/&lt;site&gt;/files/... and &lt;root folder&gt;/&lt;site&gt;/backups/...",
+   "fieldname": "root_folder",
+   "fieldtype": "Data",
+   "label": "Root Folder"
+  },
+  {
+   "depends_on": "eval:doc.storage_type==\"Amazon S3 / S3 Compatible\"",
+   "fieldname": "s3_section",
+   "fieldtype": "Section Break",
+   "label": "Amazon S3 / S3 Compatible"
+  },
+  {
+   "fieldname": "bucket_name",
+   "fieldtype": "Data",
+   "label": "Bucket Name",
+   "mandatory_depends_on": "eval:doc.storage_type==\"Amazon S3 / S3 Compatible\""
+  },
+  {
+   "description": "e.g. us-east-1, ap-south-1, me-central-1",
+   "fieldname": "region",
+   "fieldtype": "Data",
+   "label": "Region"
+  },
+  {
+   "description": "Leave empty for Amazon S3. For MinIO / Wasabi / DigitalOcean Spaces / Cloudflare R2 / Backblaze enter the endpoint, e.g. https://s3.wasabisys.com",
+   "fieldname": "endpoint_url",
+   "fieldtype": "Data",
+   "label": "Endpoint URL"
+  },
+  {
+   "fieldname": "cb_s3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "access_key_id",
+   "fieldtype": "Data",
+   "label": "Access Key ID",
+   "mandatory_depends_on": "eval:doc.storage_type==\"Amazon S3 / S3 Compatible\""
+  },
+  {
+   "fieldname": "secret_access_key",
+   "fieldtype": "Password",
+   "label": "Secret Access Key",
+   "mandatory_depends_on": "eval:doc.storage_type==\"Amazon S3 / S3 Compatible\""
+  },
+  {
+   "default": "auto",
+   "fieldname": "addressing_style",
+   "fieldtype": "Select",
+   "label": "Addressing Style",
+   "options": "auto\nvirtual\npath"
+  },
+  {
+   "default": "1",
+   "description": "Browsers download files straight from S3 with a short-lived signed link (faster, no load on this server).",
+   "fieldname": "use_signed_redirect",
+   "fieldtype": "Check",
+   "label": "Serve Files Directly From S3"
+  },
+  {
+   "default": "300",
+   "depends_on": "use_signed_redirect",
+   "fieldname": "signed_url_expiry",
+   "fieldtype": "Int",
+   "label": "Signed Link Validity (seconds)"
+  },
+  {
+   "depends_on": "eval:doc.storage_type==\"Google Drive\"",
+   "fieldname": "gdrive_section",
+   "fieldtype": "Section Break",
+   "label": "Google Drive"
+  },
+  {
+   "default": "OAuth (Google Account)",
+   "description": "<b>OAuth (Google Account)</b>: files go into your own Google Drive (recommended for a normal Gmail / Drive folder). <b>Service Account</b>: only works with a folder inside a Shared Drive (Google Workspace), because service accounts have no storage of their own.",
+   "fieldname": "gdrive_auth",
+   "fieldtype": "Select",
+   "label": "Authentication",
+   "options": "OAuth (Google Account)\nService Account"
+  },
+  {
+   "description": "Paste the folder link, e.g. https://drive.google.com/drive/folders/1AbC...xyz (the ID is taken from it automatically). Leave empty to use the root of My Drive (OAuth only).",
+   "fieldname": "gdrive_folder_id",
+   "fieldtype": "Data",
+   "label": "Drive Folder (link or ID)"
+  },
+  {
+   "depends_on": "eval:doc.storage_type==\"Google Drive\" && doc.gdrive_auth==\"Service Account\"",
+   "description": "Google Cloud Console \u2192 IAM \u2192 Service Accounts \u2192 Keys \u2192 Add key \u2192 JSON. Paste the whole file here.",
+   "fieldname": "service_account_json",
+   "fieldtype": "Code",
+   "label": "Service Account Key (JSON)",
+   "options": "JSON"
+  },
+  {
+   "depends_on": "eval:doc.storage_type==\"Google Drive\" && doc.gdrive_auth==\"Service Account\"",
+   "description": "Taken from the key: give this e-mail 'Editor' access to the Drive folder.",
+   "fieldname": "service_account_email",
+   "fieldtype": "Data",
+   "label": "Share The Folder With",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.storage_type==\"Google Drive\" && doc.gdrive_auth==\"OAuth (Google Account)\"",
+   "fieldname": "client_id",
+   "fieldtype": "Data",
+   "label": "OAuth Client ID"
+  },
+  {
+   "depends_on": "eval:doc.storage_type==\"Google Drive\" && doc.gdrive_auth==\"OAuth (Google Account)\"",
+   "fieldname": "client_secret",
+   "fieldtype": "Password",
+   "label": "OAuth Client Secret"
+  },
+  {
+   "depends_on": "eval:doc.storage_type==\"Google Drive\" && doc.gdrive_auth==\"OAuth (Google Account)\"",
+   "fieldname": "refresh_token",
+   "fieldtype": "Password",
+   "label": "Refresh Token",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.storage_type==\"Google Drive\" && doc.gdrive_auth==\"OAuth (Google Account)\"",
+   "fieldname": "gdrive_help",
+   "fieldtype": "HTML",
+   "label": "Google Help"
+  },
+  {
+   "depends_on": "eval:doc.storage_type==\"Google Drive\" && doc.gdrive_auth==\"OAuth (Google Account)\"",
+   "fieldname": "authorize_google_drive",
+   "fieldtype": "Button",
+   "label": "Authorize Google Drive Access"
+  },
+  {
+   "depends_on": "eval:doc.storage_type==\"Server Folder\"",
+   "fieldname": "folder_section",
+   "fieldtype": "Section Break",
+   "label": "Server Folder"
+  },
+  {
+   "description": "Absolute folder path on this server, e.g. /mnt/nas/erpnext-files. A network share (NFS / SMB / NAS) mounted on this server can be used too.",
+   "fieldname": "folder_path",
+   "fieldtype": "Data",
+   "label": "Folder Path",
+   "mandatory_depends_on": "eval:doc.storage_type==\"Server Folder\""
+  },
+  {
+   "depends_on": "eval:doc.storage_type==\"SFTP Server\"",
+   "fieldname": "sftp_section",
+   "fieldtype": "Section Break",
+   "label": "SFTP Server"
+  },
+  {
+   "fieldname": "sftp_host",
+   "fieldtype": "Data",
+   "label": "Host",
+   "mandatory_depends_on": "eval:doc.storage_type==\"SFTP Server\""
+  },
+  {
+   "default": "22",
+   "fieldname": "sftp_port",
+   "fieldtype": "Int",
+   "label": "Port"
+  },
+  {
+   "default": "/",
+   "description": "Folder on the remote server, e.g. /data/erpnext",
+   "fieldname": "sftp_path",
+   "fieldtype": "Data",
+   "label": "Remote Folder"
+  },
+  {
+   "fieldname": "cb_sftp",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sftp_username",
+   "fieldtype": "Data",
+   "label": "Username",
+   "mandatory_depends_on": "eval:doc.storage_type==\"SFTP Server\""
+  },
+  {
+   "fieldname": "sftp_password",
+   "fieldtype": "Password",
+   "label": "Password"
+  },
+  {
+   "description": "Paste an OpenSSH private key instead of a password.",
+   "fieldname": "sftp_private_key",
+   "fieldtype": "Code",
+   "label": "Private Key (optional)"
+  },
+  {
+   "fieldname": "status_section",
+   "fieldtype": "Section Break",
+   "label": "Status"
+  },
+  {
+   "fieldname": "last_test_status",
+   "fieldtype": "Small Text",
+   "label": "Last Connection Test",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_status",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_tested_on",
+   "fieldtype": "Datetime",
+   "label": "Last Tested On",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Integration Document",
+ "name": "Integration Storage",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "storage_name",
+ "track_changes": 1
+}

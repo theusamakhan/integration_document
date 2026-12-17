@@ -1,0 +1,30 @@
+[project]
+name = "integration_document"
+authors = [
+    { name = "DeliveryDevs", email = "erp@deliverydevs.com"}
+]
+description = "Move every Frappe / ERPNext attachment (all modules, incl. Document Management) to Amazon S3 / S3-compatible storage, Google Drive, a server folder or an SFTP server, and back up the site there."
+requires-python = ">=3.10"
+readme = "README.md"
+dynamic = ["version"]
+dependencies = [
+    # "frappe>=15.0.0,<17.0.0" # Installed and managed by bench.
+    "boto3>=1.28",
+    "google-auth>=2.0",
+    "paramiko>=3.0",
+]
+
+[build-system]
+requires = ["flit_core >=3.4,<4"]
+build-backend = "flit_core.buildapi"
+
+[tool.bench.frappe-dependencies]
+frappe = ">=15.0.0,<17.0.0"
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "tab"

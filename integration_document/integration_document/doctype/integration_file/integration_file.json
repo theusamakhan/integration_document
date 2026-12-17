@@ -1,0 +1,147 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-17 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "file_name",
+  "status",
+  "storage",
+  "is_private",
+  "cb0",
+  "file_size",
+  "uploaded_on",
+  "local_deleted",
+  "refs_updated",
+  "loc_section",
+  "original_url",
+  "new_url",
+  "remote_key",
+  "remote_id",
+  "error"
+ ],
+ "fields": [
+  {
+   "fieldname": "file_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "File Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Uploaded\nFailed\nRestored\nDeleted",
+   "read_only": 1
+  },
+  {
+   "fieldname": "storage",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Storage",
+   "options": "Integration Storage",
+   "read_only": 1
+  },
+  {
+   "fieldname": "is_private",
+   "fieldtype": "Check",
+   "label": "Is Private",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb0",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "file_size",
+   "fieldtype": "Int",
+   "label": "File Size (bytes)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "uploaded_on",
+   "fieldtype": "Datetime",
+   "label": "Uploaded On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "local_deleted",
+   "fieldtype": "Check",
+   "label": "Local Copy Removed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "refs_updated",
+   "fieldtype": "Check",
+   "label": "References Updated",
+   "read_only": 1
+  },
+  {
+   "fieldname": "loc_section",
+   "fieldtype": "Section Break",
+   "label": "Location"
+  },
+  {
+   "fieldname": "original_url",
+   "fieldtype": "Data",
+   "label": "Original URL",
+   "length": 500,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "new_url",
+   "fieldtype": "Data",
+   "label": "New URL",
+   "length": 500,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "remote_key",
+   "fieldtype": "Small Text",
+   "label": "Path in Storage",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remote_id",
+   "fieldtype": "Data",
+   "label": "Remote ID",
+   "length": 500,
+   "read_only": 1
+  },
+  {
+   "fieldname": "error",
+   "fieldtype": "Small Text",
+   "label": "Error",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Integration Document",
+ "name": "Integration File",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "file_name"
+}

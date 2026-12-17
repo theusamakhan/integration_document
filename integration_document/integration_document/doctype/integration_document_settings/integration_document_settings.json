@@ -1,0 +1,204 @@
+{
+ "actions": [],
+ "creation": "2026-12-17 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "storage",
+  "status_html",
+  "upload_section",
+  "auto_upload",
+  "delete_local_copy",
+  "local_copy_grace_minutes",
+  "cache_hours",
+  "cb_up",
+  "include_private",
+  "include_public",
+  "min_file_size_kb",
+  "excluded_doctypes",
+  "backup_section",
+  "backup_enabled",
+  "backup_storage",
+  "move_files_before_backup",
+  "include_files_in_backup",
+  "cb_bk",
+  "backup_frequency",
+  "backup_hour",
+  "keep_backups",
+  "last_backup_on",
+  "last_backup_status"
+ ],
+ "fields": [
+  {
+   "description": "When enabled, all attachments of every module (ERPNext, Document Management, HR, ...) are moved to the storage below and their links are changed to the new location.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Move Attachments to External Storage"
+  },
+  {
+   "fieldname": "storage",
+   "fieldtype": "Link",
+   "label": "Storage",
+   "mandatory_depends_on": "enabled",
+   "options": "Integration Storage"
+  },
+  {
+   "fieldname": "status_html",
+   "fieldtype": "HTML",
+   "label": "Status"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "upload_section",
+   "fieldtype": "Section Break",
+   "label": "Attachment Options"
+  },
+  {
+   "default": "1",
+   "fieldname": "auto_upload",
+   "fieldtype": "Check",
+   "label": "Upload New Attachments Automatically"
+  },
+  {
+   "default": "1",
+   "description": "Frees the disk space on this server. Recently uploaded files are kept locally for the grace period below.",
+   "fieldname": "delete_local_copy",
+   "fieldtype": "Check",
+   "label": "Remove Local Copy After Upload"
+  },
+  {
+   "default": "15",
+   "depends_on": "delete_local_copy",
+   "fieldname": "local_copy_grace_minutes",
+   "fieldtype": "Int",
+   "label": "Keep New Uploads Locally For (minutes)"
+  },
+  {
+   "default": "24",
+   "description": "Files read by the server (previews, OCR, PDF) are cached locally for this long.",
+   "fieldname": "cache_hours",
+   "fieldtype": "Int",
+   "label": "Keep Downloaded Copies For (hours)"
+  },
+  {
+   "fieldname": "cb_up",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "include_private",
+   "fieldtype": "Check",
+   "label": "Include Private Files"
+  },
+  {
+   "default": "1",
+   "fieldname": "include_public",
+   "fieldtype": "Check",
+   "label": "Include Public Files"
+  },
+  {
+   "default": "0",
+   "fieldname": "min_file_size_kb",
+   "fieldtype": "Int",
+   "label": "Only Files Larger Than (KB)"
+  },
+  {
+   "description": "Attachments of these document types stay on this server (Letter Head / Print Format images are kept local so printing works without a login).",
+   "fieldname": "excluded_doctypes",
+   "fieldtype": "Table MultiSelect",
+   "label": "Never Move Attachments Of",
+   "options": "Integration Excluded DocType"
+  },
+  {
+   "fieldname": "backup_section",
+   "fieldtype": "Section Break",
+   "label": "Backup"
+  },
+  {
+   "fieldname": "backup_enabled",
+   "fieldtype": "Check",
+   "label": "Enable Scheduled Backup"
+  },
+  {
+   "description": "Leave empty to use the attachment storage above.",
+   "fieldname": "backup_storage",
+   "fieldtype": "Link",
+   "label": "Backup Storage",
+   "options": "Integration Storage"
+  },
+  {
+   "default": "1",
+   "description": "First moves all pending attachments to the storage (so the backup already contains the new file paths), then takes the backup.",
+   "fieldname": "move_files_before_backup",
+   "fieldtype": "Check",
+   "label": "Move Attachments Before Every Backup"
+  },
+  {
+   "default": "0",
+   "description": "Files that are already in the external storage are not duplicated; this only adds whatever is still on this server.",
+   "fieldname": "include_files_in_backup",
+   "fieldtype": "Check",
+   "label": "Include Local Files in Backup"
+  },
+  {
+   "fieldname": "cb_bk",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Daily",
+   "fieldname": "backup_frequency",
+   "fieldtype": "Select",
+   "label": "Frequency",
+   "options": "Daily\nEvery 12 Hours\nEvery 6 Hours\nHourly\nWeekly"
+  },
+  {
+   "default": "2",
+   "depends_on": "eval:[\"Daily\",\"Weekly\"].includes(doc.backup_frequency)",
+   "fieldname": "backup_hour",
+   "fieldtype": "Int",
+   "label": "Run At Hour (0-23)"
+  },
+  {
+   "default": "7",
+   "fieldname": "keep_backups",
+   "fieldtype": "Int",
+   "label": "Number of Backups to Keep"
+  },
+  {
+   "fieldname": "last_backup_on",
+   "fieldtype": "Datetime",
+   "label": "Last Backup On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_backup_status",
+   "fieldtype": "Data",
+   "label": "Last Backup Status",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-17 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Integration Document",
+ "name": "Integration Document Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
