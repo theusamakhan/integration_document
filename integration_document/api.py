@@ -1,6 +1,6 @@
 import frappe
 from frappe import _
-from frappe.utils import cint, get_url_to_form, now_datetime
+from frappe.utils import cint, get_url_to_form, getdate, now_datetime
 
 from integration_document import offload
 
@@ -36,11 +36,82 @@ def start_migration(transfer_other=0):
 	_only_admin()
 	s = offload.get_settings()
 	if not (cint(s.enabled) and s.storage):
-		frappe.throw(_("Enable 'Move Attachments to External Storage' and select a Storage first"))
+		frappe.throw(_("Select a Storage and click Enable first"))
+	_check_ready(s)
+	offload.enqueue_migration(transfer_other=cint(transfer_other))
+	return True
+
+
+def _check_ready(s):
+	if not s.storage:
+		frappe.throw(_("Select a Storage and save first"))
+	problem = frappe.get_doc("Integration Storage", s.storage).get_problem()
+	if problem:
+		frappe.throw(problem)
 	if offload.is_locked("migrate"):
-		frappe.throw(_("Files are already being moved"))
-	frappe.enqueue("integration_document.offload.migrate_all", queue="long", timeout=12 * 3600,
-		transfer_other=cint(transfer_other), job_id=f"integration_document_migrate::{frappe.local.site}", deduplicate=True)
+		frappe.throw(_("Files are already being moved. Stop that first or wait until it has finished."))
+
+
+@frappe.whitelist()
+def enable(move_scope="All Attachments", from_date=None, to_date=None):
+	"""Enable button: check the storage, then start moving attachments."""
+	_only_admin()
+	s = frappe.get_doc(offload.SETTINGS)
+	if not s.storage:
+		frappe.throw(_("Select a Storage and save first"))
+	problem = frappe.get_doc("Integration Storage", s.storage).get_problem()
+	if problem:
+		frappe.throw(problem)
+	res = test_connection(s.storage)
+	if not res["ok"]:
+		frappe.throw(_("The storage {0} does not work: {1}").format(s.storage, frappe.utils.escape_html(res["message"])))
+	s.enabled = 1
+	s.move_scope = move_scope
+	s.from_date, s.to_date = (from_date, to_date) if move_scope == "Date Range" else (None, None)
+	s.save()
+	return True
+
+
+@frappe.whitelist()
+def disable():
+	"""Disable button: nothing is moved any more; a running move stops after its current file."""
+	_only_admin()
+	s = frappe.get_doc(offload.SETTINGS)
+	s.enabled = 0
+	s.save()
+	offload.request_stop()  # also a one-time move, which runs while the process is disabled
+	return True
+
+
+@frappe.whitelist()
+def stop():
+	"""Stop button: end the running move / restore, leave the settings as they are."""
+	_only_admin()
+	offload.request_stop()
+	return True
+
+
+def _check_dates(from_date, to_date):
+	if not (from_date and to_date):
+		frappe.throw(_("Select From Date and To Date"))
+	if getdate(from_date) > getdate(to_date):
+		frappe.throw(_("From Date cannot be after To Date"))
+
+
+@frappe.whitelist()
+def count_date_range(from_date, to_date):
+	_only_admin()
+	_check_dates(from_date, to_date)
+	return len(offload.pending_urls(covered=offload.date_filter(from_date, to_date)))
+
+
+@frappe.whitelist()
+def move_date_range(from_date, to_date):
+	"""One-time move of the attachments uploaded between two dates (both included)."""
+	_only_admin()
+	_check_dates(from_date, to_date)
+	_check_ready(offload.get_settings())
+	offload.enqueue_migration(from_date=str(getdate(from_date)), to_date=str(getdate(to_date)))
 	return True
 
 
@@ -53,7 +124,7 @@ def start_restore(delete_remote_copy=0):
 	frappe.db.set_single_value(offload.SETTINGS, "enabled", 0)
 	frappe.db.commit()
 	frappe.enqueue("integration_document.offload.restore_all", queue="long", timeout=12 * 3600,
-		delete_remote_copy=cint(delete_remote_copy), job_id=f"integration_document_restore::{frappe.local.site}", deduplicate=True)
+		delete_remote_copy=cint(delete_remote_copy), run=offload.current_run(), job_id=f"integration_document_restore::{frappe.local.site}", deduplicate=True)
 	return True
 
 
@@ -72,8 +143,15 @@ def backup_now():
 @frappe.whitelist()
 def retry_failed():
 	_only_admin()
+	s = offload.get_settings()
+	if not cint(s.enabled):
+		frappe.throw(_("Select a Storage and click Enable first"))
+	_check_ready(s)
+	urls = frappe.get_all(offload.MAP, filters={"status": "Failed"}, pluck="original_url")
 	frappe.db.delete(offload.MAP, {"status": "Failed"})
-	return start_migration()
+	if urls:
+		offload.enqueue_migration(urls=urls)
+	return True
 
 
 # ---------------------------------------------------------------- Google OAuth

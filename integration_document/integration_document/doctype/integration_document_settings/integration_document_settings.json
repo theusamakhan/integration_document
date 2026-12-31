@@ -1,11 +1,15 @@
 {
  "actions": [],
- "creation": "2026-12-17 12:00:00.000000",
+ "creation": "2026-12-30 12:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
   "enabled",
   "storage",
+  "move_scope",
+  "from_date",
+  "to_date",
+  "enabled_on",
   "status_html",
   "upload_section",
   "auto_upload",
@@ -31,17 +35,46 @@
  ],
  "fields": [
   {
-   "description": "When enabled, all attachments of every module (ERPNext, Document Management, HR, ...) are moved to the storage below and their links are changed to the new location.",
+   "description": "Use the <b>Enable</b> / <b>Disable</b> button at the top. When enabled, attachments of every module (ERPNext, Document Management, HR, ...) are moved to the storage below and their links are changed to the new location.",
    "fieldname": "enabled",
    "fieldtype": "Check",
-   "label": "Move Attachments to External Storage"
+   "label": "Move Attachments to External Storage",
+   "read_only": 1
   },
   {
    "fieldname": "storage",
    "fieldtype": "Link",
    "label": "Storage",
-   "mandatory_depends_on": "enabled",
    "options": "Integration Storage"
+  },
+  {
+   "default": "All Attachments",
+   "description": "Attachments uploaded after the process was enabled are always included.",
+   "fieldname": "move_scope",
+   "fieldtype": "Select",
+   "label": "Existing Attachments To Move",
+   "options": "All Attachments\nDate Range\nNew Attachments Only"
+  },
+  {
+   "depends_on": "eval:doc.move_scope==\"Date Range\"",
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "label": "From Date",
+   "mandatory_depends_on": "eval:doc.move_scope==\"Date Range\""
+  },
+  {
+   "depends_on": "eval:doc.move_scope==\"Date Range\"",
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "To Date",
+   "mandatory_depends_on": "eval:doc.move_scope==\"Date Range\""
+  },
+  {
+   "depends_on": "enabled",
+   "fieldname": "enabled_on",
+   "fieldtype": "Datetime",
+   "label": "Enabled On",
+   "read_only": 1
   },
   {
    "fieldname": "status_html",
@@ -181,7 +214,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Integration Document",
  "name": "Integration Document Settings",
