@@ -8,6 +8,9 @@ import re
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import cint
+
+from integration_document import offload
 
 
 class IntegrationStorage(Document):
@@ -32,6 +35,56 @@ class IntegrationStorage(Document):
 				self.service_account_email = info["client_email"]
 		if self.endpoint_url and not self.endpoint_url.startswith(("http://", "https://")):
 			self.endpoint_url = "https://" + self.endpoint_url
+
+		if self.storage_type == "Google Drive" and self.gdrive_auth != "Service Account":
+			before = self.get_doc_before_save()
+			# a refresh token only works with the client it was issued for
+			if not self.client_id or not self.client_secret or (before and before.client_id != self.client_id):
+				self.refresh_token = ""
+
+	def get_problem(self):
+		"""Why nothing can be uploaded to this storage ('' when it is ready)."""
+		if not cint(self.enabled):
+			return _("Storage {0} is disabled").format(self.name)
+		required = {
+			"Amazon S3 / S3 Compatible": ["bucket_name", "access_key_id", "secret_access_key"],
+			"Server Folder": ["folder_path"],
+			"SFTP Server": ["sftp_host", "sftp_username"],
+			"Google Drive": ["gdrive_folder_id", "service_account_json"]
+			if self.gdrive_auth == "Service Account"
+			else ["gdrive_folder_id", "client_id", "client_secret", "refresh_token"],
+		}.get(self.storage_type, [])
+		missing = [_(self.meta.get_label(f)) for f in required if not self._has(f)]
+		if not missing:
+			return ""
+		return _("Storage {0} is not complete. Missing: {1}").format(self.name, ", ".join(missing))
+
+	def _has(self, fieldname):
+		if self.meta.get_field(fieldname).fieldtype == "Password":
+			return bool(self.get_password(fieldname, raise_exception=False))
+		return bool(str(self.get(fieldname) or "").strip())
+
+	def on_update(self):
+		"""A running move read the old connection details: end it, and go on only with a usable storage."""
+		s = frappe.get_doc("Integration Document Settings")
+		if s.storage != self.name:
+			return
+		running = offload.is_locked("migrate")
+		offload.request_stop()
+		if not cint(s.enabled):
+			return
+		problem = self.get_problem()
+		if problem:
+			s.enabled = 0
+			s.save(ignore_permissions=True)
+			frappe.msgprint(
+				_("{0}. Moving attachments has been disabled. Complete the storage and click Enable in {1} to go on.").format(
+					problem, _("Integration Document Settings")),
+				title=_("Moving attachments stopped"),
+				indicator="orange",
+			)
+		elif running:
+			offload.enqueue_migration()
 
 	def on_trash(self):
 		if frappe.db.exists("Integration File", {"storage": self.name, "status": "Uploaded"}):

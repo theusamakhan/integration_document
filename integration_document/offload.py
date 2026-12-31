@@ -21,13 +21,16 @@ from urllib.parse import quote
 
 import frappe
 from frappe import _
-from frappe.utils import add_to_date, cint, get_datetime, get_files_path, now_datetime
+from frappe.utils import add_to_date, cint, get_datetime, get_files_path, getdate, now_datetime
 
 PREFIX = "/ifile/"
 REALTIME_EVENT = "integration_document_progress"
 SETTINGS = "Integration Document Settings"
 MAP = "Integration File"
 BATCH = 50
+LOCK_TTL = 3700  # longer than the upload of a single file may take
+MAX_FAILURES_IN_A_ROW = 10
+CONFLICT_RETRIES = 5
 ALWAYS_EXCLUDED = {"Integration Storage", SETTINGS, "Integration Backup Log", MAP}
 TEXT_TYPES = ("Text Editor", "HTML Editor", "Markdown Editor", "Text", "Long Text", "Small Text", "Code", "Data")
 
@@ -73,8 +76,42 @@ def _unlock(name):
 	frappe.cache.delete(f"{frappe.local.site}:integration_document:lock:{name}")
 
 
+def _keep_lock(name, ttl=None):
+	"""Called for every file, so the lock of a killed worker expires soon."""
+	frappe.cache.expire(f"{frappe.local.site}:integration_document:lock:{name}", ttl or LOCK_TTL)
+
+
 def is_locked(name):
 	return bool(frappe.cache.get(f"{frappe.local.site}:integration_document:lock:{name}"))
+
+
+def _run_key():
+	return f"{frappe.local.site}:integration_document:run"
+
+
+def current_run():
+	"""Number that changes whenever the running move has to stop. A job remembers the
+	number it was started with and gives up as soon as it is no longer the current one."""
+	return cint(frappe.cache.get(_run_key()))
+
+
+def request_stop():
+	"""Stop the running move / restore after the file it is working on, and drop queued ones."""
+	frappe.cache.incr(_run_key())
+
+
+def enqueue_migration(**kwargs):
+	run = current_run()
+	frappe.enqueue(
+		"integration_document.offload.migrate_all",
+		queue="long",
+		timeout=12 * 3600,
+		run=run,
+		job_id=f"integration_document_migrate::{frappe.local.site}::{run}",
+		deduplicate=True,
+		enqueue_after_commit=True,
+		**kwargs,
+	)
 
 
 def publish(stage, done=0, total=0, message=""):
@@ -92,8 +129,29 @@ def excluded_doctypes(settings=None):
 
 
 # ---------------------------------------------------------------- which files
-def pending_urls(url=None, limit=None):
-	"""[(file_url, [File rows])] still on this server that should be moved."""
+def scope_filter(settings):
+	"""Function telling whether an upload time is covered by 'Existing Attachments To Move'."""
+	scope = settings.move_scope or "All Attachments"
+	if scope == "All Attachments":
+		return None
+	since = get_datetime(settings.enabled_on) if settings.enabled_on else None
+	in_range = date_filter(settings.from_date, settings.to_date) if scope == "Date Range" else None
+
+	def covered(created):
+		return bool((since and created >= since) or (in_range and in_range(created)))
+
+	return covered
+
+
+def date_filter(from_date, to_date):
+	"""Both days are included."""
+	start, end = getdate(from_date), getdate(to_date)
+	return lambda created: start <= created.date() <= end
+
+
+def pending_urls(url=None, limit=None, covered=None):
+	"""[(file_url, [File rows])] still on this server that should be moved.
+	`covered(creation)` limits the result to files uploaded at certain times."""
 	s = get_settings()
 	excluded = excluded_doctypes(s)
 	cond, values = "", {}
@@ -118,6 +176,8 @@ def pending_urls(url=None, limit=None):
 	out = []
 	for u, rs in groups.items():
 		if u in blocked:
+			continue
+		if covered and not any(covered(get_datetime(r.creation)) for r in rs):
 			continue
 		private = u.startswith("/private/")
 		if (private and not cint(s.include_private)) or (not private and not cint(s.include_public)):
@@ -198,6 +258,19 @@ def update_references(mapping):
 			replace_in_text_fields(f.attached_to_doctype, f.attached_to_name, f.file_url, mapping[f.file_url])
 
 
+def switch_references(mapping):
+	"""update_references, repeated when another process changed one of the records at the same moment
+	(MariaDB 11.6+ reports that as a conflict). Call it without uncommitted changes: a retry rolls back."""
+	for attempt in range(1, CONFLICT_RETRIES + 1):
+		try:
+			return update_references(mapping)
+		except (frappe.QueryDeadlockError, frappe.QueryTimeoutError):
+			frappe.db.rollback()
+			if attempt == CONFLICT_RETRIES:
+				raise
+			time.sleep(attempt)
+
+
 def replace_in_text_fields(doctype, name, old, new):
 	try:
 		meta = frappe.get_meta(doctype)
@@ -227,7 +300,10 @@ def replace_in_text_fields(doctype, name, old, new):
 
 # ---------------------------------------------------------------- upload
 def upload_url(url, backend, storage, rows=None):
-	"""Upload the file behind `url`; returns its Integration File doc (refs not updated yet)."""
+	"""Upload the file behind `url`; returns its Integration File doc (refs not updated yet),
+	None when there is nothing to upload, False when the storage failed."""
+	from integration_document.storage import StorageAuthError
+
 	if not _lock(url):
 		return None
 	try:
@@ -270,10 +346,13 @@ def upload_url(url, backend, storage, rows=None):
 		frappe.db.commit()
 		doc._oldest = min((get_datetime(r.creation) for r in rows), default=now) if rows else now
 		return doc
+	except StorageAuthError:
+		frappe.db.rollback()
+		raise
 	except Exception:
 		frappe.db.rollback()
 		record_failure(url, storage, frappe.get_traceback())
-		return None
+		return False
 	finally:
 		_unlock(url)
 
@@ -300,7 +379,7 @@ def finalize(maps, delete_local=None):
 	if not maps:
 		return
 	s = get_settings()
-	update_references({m.original_url: m.new_url for m in maps})
+	switch_references({m.original_url: m.new_url for m in maps})
 	frappe.db.sql(
 		f"update `tab{MAP}` set refs_updated = 1 where name in ({', '.join(['%s'] * len(maps))})",
 		[m.name for m in maps],
@@ -323,7 +402,7 @@ def remove_local_copy(map_name):
 		return
 	# a File created meanwhile with the old URL (duplicate upload) follows the move too
 	if frappe.db.exists("File", {"file_url": m.original_url}):
-		update_references({m.original_url: m.new_url})
+		switch_references({m.original_url: m.new_url})
 	path = local_path_for_url(m.original_url)
 	try:
 		if os.path.isfile(path):
@@ -417,43 +496,93 @@ def offload_file(file_name):
 		return
 	from integration_document.storage import get_backend
 
-	with get_backend(s.storage) as backend:
+	if frappe.get_cached_doc("Integration Storage", s.storage).get_problem():
+		return
+	with get_backend(s.storage, write=True) as backend:
 		finalize([upload_url(url, backend, s.storage, pending[0][1])])
 
 
-def migrate_all(transfer_other=False):
-	"""Move every attachment that is still on this server. Returns the number moved."""
-	from integration_document.storage import get_backend
+def migrate_all(transfer_other=False, run=None, from_date=None, to_date=None, urls=None):
+	"""Move the attachments that are still on this server. Returns the number moved.
 
-	s = get_settings()
-	if not (cint(s.enabled) and s.storage):
+	Without arguments the files selected in the settings are moved, and only while the
+	process is enabled. A date range (or a list of urls) is a one-time request of the
+	user and also works while the process is disabled."""
+	from integration_document.storage import StorageAuthError, get_backend
+
+	if run is None:
+		run = current_run()
+	one_time = bool(from_date and to_date)
+	if not _lock_migrate(run):
 		return 0
-	if not _lock("migrate", ttl=6 * 3600):
-		return 0
-	moved = failed = 0
+	moved = failed = in_a_row = done = 0
+	stopped = ""
 	try:
+		s = get_settings()
+		if run != current_run() or not s.storage or not (cint(s.enabled) or one_time):
+			return 0
+		problem = frappe.get_cached_doc("Integration Storage", s.storage).get_problem()
+		if problem:
+			publish("done", 0, 0, problem)
+			return 0
 		repair_references()
-		urls = pending_urls()
-		total = len(urls)
+		pending = pending_urls(covered=date_filter(from_date, to_date) if one_time else (None if urls else scope_filter(s)))
+		if urls:
+			wanted = set(urls)
+			pending = [p for p in pending if p[0] in wanted]
+		total = len(pending)
 		publish("start", 0, total, _("Moving {0} file(s) to {1}").format(total, s.storage))
-		with get_backend(s.storage) as backend:
+		with get_backend(s.storage, write=True) as backend:
 			for start in range(0, total, BATCH):
 				maps = []
-				for i, (url, rows) in enumerate(urls[start : start + BATCH], start=start + 1):
-					m = upload_url(url, backend, s.storage, rows)
-					if m:
-						maps.append(m)
-					else:
-						failed += 1
-					publish("progress", i, total, url.rsplit("/", 1)[-1])
-				finalize(maps)
+				try:
+					for url, rows in pending[start : start + BATCH]:
+						if run != current_run():
+							stopped = _("Stopped")
+							break
+						_keep_lock("migrate")
+						m = upload_url(url, backend, s.storage, rows)
+						done += 1
+						if m:
+							maps.append(m)
+						else:
+							failed += 1
+						in_a_row = in_a_row + 1 if m is False else 0
+						if in_a_row >= MAX_FAILURES_IN_A_ROW:
+							backend.test()  # raises when the storage itself is the problem
+							in_a_row = 0
+						publish("progress", done, total, url.rsplit("/", 1)[-1])
+				except Exception as e:
+					# the storage is unreachable or refuses us: do not try every other file as well
+					frappe.db.rollback()
+					stopped = _("Stopped because of a storage error: {0}").format(str(e)[:300])
+					if not isinstance(e, StorageAuthError):
+						frappe.log_error(title="Integration Document: moving attachments stopped")
+				finalize(maps)  # files that are already uploaded always get their new links
 				moved += len(maps)
-		if transfer_other:
-			moved += transfer_to_storage(s.storage)
-		publish("done", total, total, _("{0} file(s) moved, {1} failed").format(moved, failed))
+				if stopped:
+					break
+			if transfer_other and not stopped:
+				moved += transfer_to_storage(s.storage, run)
+				if run != current_run():
+					stopped = _("Stopped")
+		message = _("{0} file(s) moved, {1} failed").format(moved, failed)
+		publish("done", total, total, f"{stopped}. {message}" if stopped else message)
 	finally:
 		_unlock("migrate")
 	return moved
+
+
+def _lock_migrate(run):
+	"""Get the lock; a stopped job may need a moment to finish its last file."""
+	for _attempt in range(300):
+		if _lock("migrate", ttl=LOCK_TTL):
+			frappe.cache.set(_run_key() + ":active", run)
+			return True
+		if cint(frappe.cache.get(_run_key() + ":active")) == run or run != current_run():
+			return False  # the same run is already at work, or we were stopped meanwhile
+		time.sleep(1)
+	return False
 
 
 def repair_references():
@@ -496,7 +625,7 @@ def cleanup_cache():
 				pass
 
 
-def transfer_to_storage(storage):
+def transfer_to_storage(storage, run):
 	"""Move files kept in other storages to `storage`. URLs do not change."""
 	from integration_document.storage import get_backend
 
@@ -504,8 +633,11 @@ def transfer_to_storage(storage):
 	total, moved = len(names), 0
 	st = frappe.get_cached_doc("Integration Storage", storage)
 	root = (st.root_folder or "erpnext").strip("/ ") or "erpnext"
-	with get_backend(storage) as target:
+	with get_backend(storage, write=True) as target:
 		for i, name in enumerate(names, 1):
+			if run != current_run():
+				break
+			_keep_lock("migrate")
 			m = frappe.get_doc(MAP, name)
 			try:
 				path = local_copy(m.new_url)
@@ -528,12 +660,17 @@ def transfer_to_storage(storage):
 	return moved
 
 
-def restore_all(delete_remote_copy=False):
+def restore_all(delete_remote_copy=False, run=None):
 	"""Bring every moved file back to this server and restore the original links."""
 	from integration_document.storage import get_backend
 
-	if not _lock("migrate", ttl=6 * 3600):
+	if run is None:
+		run = current_run()
+	if run != current_run():
+		return 0
+	if not _lock("migrate", ttl=LOCK_TTL):
 		frappe.throw(_("Another move / restore is running"))
+	frappe.cache.set(_run_key() + ":active", run)
 	restored = 0
 	try:
 		names = frappe.get_all(MAP, filters={"status": "Uploaded"}, pluck="name", order_by="creation")
@@ -542,6 +679,9 @@ def restore_all(delete_remote_copy=False):
 		for start in range(0, total, BATCH):
 			mapping, done = {}, []
 			for i, name in enumerate(names[start : start + BATCH], start=start + 1):
+				if run != current_run():
+					break
+				_keep_lock("migrate")
 				m = frappe.get_doc(MAP, name)
 				try:
 					target_url = m.original_url
@@ -560,7 +700,7 @@ def restore_all(delete_remote_copy=False):
 				except Exception:
 					frappe.log_error(title=f"Integration Document: restore of {m.name} failed")
 				publish("progress", i, total, m.file_name)
-			update_references(mapping)
+			switch_references(mapping)
 			for m, target_url in done:
 				if delete_remote_copy:
 					try:
@@ -572,6 +712,8 @@ def restore_all(delete_remote_copy=False):
 				m.db_set({"status": "Restored", "original_url": target_url, "local_deleted": 0}, update_modified=False)
 				restored += 1
 			frappe.db.commit()
+			if run != current_run():
+				break
 		publish("done", total, total, _("{0} file(s) are back on this server").format(restored))
 	finally:
 		_unlock("migrate")
@@ -592,7 +734,10 @@ def get_status():
 		f"select status, count(*), coalesce(sum(file_size), 0) from `tab{MAP}` group by status", as_list=True
 	)
 	by = {r[0]: (r[1], r[2]) for r in stats}
+	s = get_settings()
 	return {
+		"enabled": cint(s.enabled),
+		"problem": frappe.get_cached_doc("Integration Storage", s.storage).get_problem() if s.storage else "",
 		"pending": len(pending_urls()),
 		"moved": by.get("Uploaded", (0, 0))[0],
 		"moved_size": by.get("Uploaded", (0, 0))[1],

@@ -10,7 +10,7 @@ import sys
 APP_ROOT = sys.argv[1]
 MODULE = "Integration Document"
 MODULE_DIR = os.path.join(APP_ROOT, "integration_document", "integration_document", "doctype")
-TS = "2026-12-17 12:00:00.000000"
+TS = "2026-12-30 12:00:00.000000"
 
 
 def scrub(s):
@@ -86,7 +86,7 @@ doctype("Integration Storage", [
 		description="<b>OAuth (Google Account)</b>: files go into your own Google Drive (recommended for a normal Gmail / Drive folder). "
 		"<b>Service Account</b>: only works with a folder inside a Shared Drive (Google Workspace), because service accounts have no storage of their own."),
 	F("gdrive_folder_id", "Data", "Drive Folder (link or ID)",
-		description="Paste the folder link, e.g. https://drive.google.com/drive/folders/1AbC...xyz (the ID is taken from it automatically). Leave empty to use the root of My Drive (OAuth only)."),
+		description="Paste the folder link, e.g. https://drive.google.com/drive/folders/1AbC...xyz (the ID is taken from it automatically). Enter <b>root</b> to use the top level of My Drive (OAuth only). When this is empty nothing is uploaded."),
 	F("service_account_json", "Code", "Service Account Key (JSON)", options="JSON", depends_on=GD_SA,
 		description="Google Cloud Console → IAM → Service Accounts → Keys → Add key → JSON. Paste the whole file here."),
 	F("service_account_email", "Data", "Share The Folder With", read_only=True, depends_on=GD_SA,
@@ -117,9 +117,14 @@ doctype("Integration Storage", [
 ], [P_SYS], autoname="field:storage_name", track_changes=1, title_field="storage_name")
 
 doctype("Integration Document Settings", [
-	F("enabled", "Check", "Move Attachments to External Storage",
-		description="When enabled, all attachments of every module (ERPNext, Document Management, HR, ...) are moved to the storage below and their links are changed to the new location."),
-	F("storage", "Link", "Storage", options="Integration Storage", mandatory_depends_on="enabled"),
+	F("enabled", "Check", "Move Attachments to External Storage", read_only=True,
+		description="Use the <b>Enable</b> / <b>Disable</b> button at the top. When enabled, attachments of every module (ERPNext, Document Management, HR, ...) are moved to the storage below and their links are changed to the new location."),
+	F("storage", "Link", "Storage", options="Integration Storage"),
+	F("move_scope", "Select", "Existing Attachments To Move", options="All Attachments\nDate Range\nNew Attachments Only", default="All Attachments",
+		description="Attachments uploaded after the process was enabled are always included."),
+	F("from_date", "Date", "From Date", depends_on='eval:doc.move_scope=="Date Range"', mandatory_depends_on='eval:doc.move_scope=="Date Range"'),
+	F("to_date", "Date", "To Date", depends_on='eval:doc.move_scope=="Date Range"', mandatory_depends_on='eval:doc.move_scope=="Date Range"'),
+	F("enabled_on", "Datetime", "Enabled On", read_only=True, depends_on="enabled"),
 	F("status_html", "HTML", "Status"),
 
 	SB("upload_section", "Attachment Options", collapsible=1),

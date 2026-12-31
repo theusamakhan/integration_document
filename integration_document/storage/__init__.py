@@ -11,8 +11,16 @@ BACKENDS = {
 }
 
 
-def get_backend(storage):
+class StorageAuthError(Exception):
+	"""The storage refuses our credentials: no other file can succeed either."""
+
+
+def get_backend(storage, write=False):
+	"""`write=True` for uploads: refused when the storage is disabled or incomplete.
+	Files that were already moved stay readable when a storage is disabled."""
 	doc = storage if not isinstance(storage, str) else frappe.get_cached_doc("Integration Storage", storage)
-	if not doc.enabled:
-		frappe.throw(frappe._("Storage {0} is disabled").format(doc.name))
+	if write:
+		problem = doc.get_problem()
+		if problem:
+			frappe.throw(problem)
 	return frappe.get_attr(BACKENDS[doc.storage_type])(doc)

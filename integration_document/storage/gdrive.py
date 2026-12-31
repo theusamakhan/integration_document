@@ -8,6 +8,7 @@ import frappe
 import requests
 from frappe import _
 
+from integration_document.storage import StorageAuthError
 from integration_document.storage.base import StorageBackend
 
 SCOPE = "https://www.googleapis.com/auth/drive"
@@ -90,7 +91,10 @@ class GoogleDriveBackend(StorageBackend):
 			"insufficientFilePermissions": "This account may only view the folder. Give it 'Editor' access.",
 		}
 		hint = hints.get(reason) or (hints["notFound"] if r.status_code == 404 else "")
-		raise Exception(f"Google Drive error {r.status_code}: {msg}" + (f" — {hint}" if hint else ""))
+		text = f"Google Drive error {r.status_code}: {msg}" + (f" — {hint}" if hint else "")
+		if r.status_code == 401 or reason in ("invalid_grant", "invalid_client", "deleted_client", "unauthorized_client"):
+			raise StorageAuthError(text)
+		raise Exception(text)
 
 	def _req(self, method, url, headers=None, timeout=120, retries=5, **kw):
 		for attempt in range(retries):
