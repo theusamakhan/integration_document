@@ -1,7 +1,7 @@
 {
  "actions": [],
  "autoname": "field:storage_name",
- "creation": "2026-12-17 12:00:00.000000",
+ "creation": "2026-12-30 12:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -158,7 +158,7 @@
    "options": "OAuth (Google Account)\nService Account"
   },
   {
-   "description": "Paste the folder link, e.g. https://drive.google.com/drive/folders/1AbC...xyz (the ID is taken from it automatically). Leave empty to use the root of My Drive (OAuth only).",
+   "description": "Paste the folder link, e.g. https://drive.google.com/drive/folders/1AbC...xyz (the ID is taken from it automatically). Enter <b>root</b> to use the top level of My Drive (OAuth only). When this is empty nothing is uploaded.",
    "fieldname": "gdrive_folder_id",
    "fieldtype": "Data",
    "label": "Drive Folder (link or ID)"
@@ -293,7 +293,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Integration Document",
  "name": "Integration Storage",

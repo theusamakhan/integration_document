@@ -51,7 +51,7 @@ def run_backup(triggered_by="Manual"):
 		root = (st.root_folder or "erpnext").strip("/ ") or "erpnext"
 		folder = f"{root}/{frappe.local.site}/backups/{now_datetime():%Y-%m-%d_%H%M%S}"
 		uploaded, total = [], 0
-		with get_backend(storage) as backend:
+		with get_backend(storage, write=True) as backend:
 			for p in paths:
 				offload.publish("backup", 0, 0, f"Uploading {os.path.basename(p)}")
 				rid = backend.upload(p, f"{folder}/{os.path.basename(p)}", "application/octet-stream")

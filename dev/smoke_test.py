@@ -86,6 +86,7 @@ check(res["ok"], f"test connection: {res['message']}")
 s = frappe.get_single("Integration Document Settings")
 s.enabled = 0
 s.storage = storage_name
+s.move_scope = "All Attachments"
 s.local_copy_grace_minutes = 0
 s.delete_local_copy = 1
 s.save()
@@ -138,7 +139,8 @@ for _ in range(120):  # the job queued by on_update may be doing the work in a w
 	time.sleep(1)
 frappe.db.rollback()
 moved = frappe.db.count("Integration File", {"status": "Uploaded"})
-check(moved >= 5 and not offload.pending_urls(), f"all attachments moved ({moved} stored objects, 0 pending)")
+pending = len(offload.pending_urls())
+check(moved >= 5 and not pending, f"all attachments moved ({moved} stored objects, {pending} pending)")
 
 
 def url(f):

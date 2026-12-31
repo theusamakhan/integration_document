@@ -21,10 +21,19 @@ external storage and backs the site up there.
 ## Setup
 
 1. **Integration Storage** → New: choose the type, fill in the bucket / folder / credentials → *Test Connection*.
-2. **Integration Document Settings** (also linked on the *Integrations* workspace): tick
-   *Move Attachments to External Storage*, select the storage, save. All existing attachments are moved
-   in the background; new uploads follow automatically.
+2. **Integration Document Settings** (also linked on the *Integrations* workspace): select the
+   storage, save and click **Enable**. Choose which existing attachments to move: all, a date range, or none
+   (new uploads only). They are moved in the background; new uploads follow automatically.
 3. Optional: *Enable Scheduled Backup*, frequency and number of backups to keep, or *Backup Now*.
+
+### Stopping and date ranges
+* **Disable** ends the process: a running move stops after the file it is working on and nothing new is moved.
+  Files that were already moved stay in the storage and keep working. **Stop Now** only ends the current run.
+* The process also disables itself when the storage is removed from the settings, disabled, or loses a required
+  value (for Google Drive: folder, client ID or client secret). It stops when the storage rejects the credentials.
+* **Actions > Move Attachments By Date** moves the attachments uploaded between two dates (both included) once,
+  also while the process is disabled.
+* An empty *Drive Folder* means "not set up". Enter `root` to use the top level of My Drive.
 
 ### Google Drive
 * Service account: create a key (JSON) and paste it; share the target folder with the service account e-mail.
